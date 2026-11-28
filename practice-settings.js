@@ -115,11 +115,15 @@
 	}
 
 	function setEffectiveGravity(value) {
-		// base.js declares zzGravityMs. This module can run before base.js, so
-		// only assign it when the binding already exists. gravityBase stays
-		// the unmultiplied value so repeatedly moving the speed slider does
-		// not compound the multiplier.
-		if (typeof zzGravityMs !== 'undefined') zzGravityMs = value;
+		// base.js exposes ZZGravity once the game loop starts. Before that,
+		// assign the global directly; callback() seeds the loop from it.
+		// gravityBase stays the unmultiplied value so repeatedly moving the
+		// speed slider does not compound the multiplier.
+		if (window.ZZGravity?.setMs) {
+			window.ZZGravity.setMs(value);
+		} else if (typeof zzGravityMs !== 'undefined') {
+			zzGravityMs = value;
+		}
 	}
 
 	function updateGravityUi(multiplier = 1) {

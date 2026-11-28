@@ -4,7 +4,7 @@
 // pick up the new files. The 23 MB legal-boards database and the research
 // pc_data.json are deliberately not precached; the mobile shell does not use
 // the analyzer.
-const CACHE_VERSION = 'zztetris-mobile-e1b9e24b';
+const CACHE_VERSION = 'zztetris-mobile-b14c6c05';
 
 const ASSETS = [
 	'./index.html?mobile=1',
@@ -18,20 +18,20 @@ const ASSETS = [
 	'./replay-api.js?v=b9cad92a',
 	'./sound-pack.js?v=2d5fce9a',
 	'./replay-audio.js?v=f8546c48',
-	'./replay-practice.js?v=ff40dac7',
+	'./replay-practice.js?v=f5bf202b',
 	'./replay-common.js?v=d1a96517',
 	'./replay-engine.js?v=db2dd99e',
 	'./styles/paint_bucket.css',
 	'./styles/import_export.css',
 	'./styles/board_settings.css',
-	'./mobile.js?v=dfe5b87b',
-	'./base.js?v=8f430dd2',
+	'./mobile.js?v=2259f0d9',
+	'./base.js?v=b626b3d5',
 	'./zztetris.js?v=8231185f',
 	'./stats-config.js?v=77512383',
 	'./stats-core.js?v=c13feafa',
 	'./stats.js?v=e29c2d2f',
 	'./keybinds.js?v=d3dc5230',
-	'./practice-settings.js?v=bfeb82f3',
+	'./practice-settings.js?v=117fe58a',
 	'./attack-sim.js?v=ae779f30',
 	'./auto-lock.js?v=dcd657d6',
 	'./rotationSystem.js',

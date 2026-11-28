@@ -8,7 +8,7 @@ function ctrlsPopup() { // opens a popup window with keybinds
 
 	// Bump ?v when controls.html changes so an already-open popup reloads
 	// instead of showing the cached page.
-	const p = window.open('controls.html?v=1e21d0c9', 'popup', 'width=1200,height=800');
+	const p = window.open('controls.html?v=887225f4', 'popup', 'width=1200,height=800');
 	if (!p) return;
 	var reloading = false;
 
@@ -261,6 +261,11 @@ var replayFreeHold = false;
 // Gravity interval in ms. callback() seeds it from its argument; replay
 // practice can change it live through ZZReplayPractice.
 var zzGravityMs = 700;
+// Pending gravity timeout and the time of the last gravity step. Keeping
+// these global lets ZZGravity.setMs() reschedule the loop when the Practice
+// Gravity controls change, instead of waiting for the old interval to expire.
+var zzGravityTimer = null;
+var zzGravityLastTick = 0;
 var Ldn = (Rdn = false);
 var rot = 0;
 var lastKick = 0;
@@ -4862,11 +4867,36 @@ function callback(gravity=700, special_restart=false, cheese=false) {
 	} else if (typeof mode === 'undefined' || mode !== 'grav') {
 		window.ZZPracticeSettings?.applyGravity();
 	}
-	function gravityLoop() {
-		if (!zzPaused && document.getElementById('grav').checked) move('SD');
-		setTimeout(gravityLoop, Math.max(0, zzGravityMs));
+
+	// Gravity is a self-rescheduling timeout so the interval can change live.
+	// scheduleGravity() keeps the time already spent in the current row, so a
+	// new Practice Gravity value takes effect immediately instead of waiting
+	// for the old interval to elapse.
+	if (zzGravityTimer) {
+		clearTimeout(zzGravityTimer);
+		zzGravityTimer = null;
 	}
-	setTimeout(gravityLoop, Math.max(0, zzGravityMs));
+	function scheduleGravity() {
+		if (zzGravityTimer) clearTimeout(zzGravityTimer);
+		const interval = Math.max(0, zzGravityMs);
+		const elapsed = performance.now() - zzGravityLastTick;
+		zzGravityTimer = setTimeout(gravityLoop, Math.max(0, interval - elapsed));
+	}
+	function gravityLoop() {
+		zzGravityLastTick = performance.now();
+		if (!zzPaused && document.getElementById('grav').checked) move('SD');
+		scheduleGravity();
+	}
+	window.ZZGravity = {
+		getMs: () => zzGravityMs,
+		setMs(value) {
+			zzGravityMs = Math.max(0, Number(value) || 0);
+			scheduleGravity();
+		},
+		reschedule: scheduleGravity,
+	};
+	zzGravityLastTick = performance.now();
+	scheduleGravity();
 
 	// TETR.IO advances handling once per 60 Hz frame. A dedicated timer keeps
 	// that rate independent of the render rate and avoids replaying a burst

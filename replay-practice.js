@@ -23,6 +23,17 @@
 		return document.getElementById(id);
 	}
 
+	// Gravity changes go through base.js's ZZGravity API once the loop is
+	// running so the pending timeout is rescheduled immediately. Before that,
+	// assign the global directly; callback() seeds the loop from it.
+	function setGravityMs(value) {
+		if (root.ZZGravity?.setMs) {
+			root.ZZGravity.setMs(value);
+		} else {
+			zzGravityMs = value;
+		}
+	}
+
 	// Replay practice defaults to free hold. The replay's hold lock is only
 	// applied when the user opts in, so they can hold the captured piece.
 	function lockHoldEnabled() {
@@ -99,7 +110,7 @@
 		}
 
 		gravityBase = gravityFromEngine(engine);
-		zzGravityMs = gravityBase;
+		setGravityMs(gravityBase);
 
 		garbageQueue = new root.ZZReplayEngine.GarbageQueue(
 			engine.garbageQueue.options
@@ -261,7 +272,7 @@
 		b2b = initial.b2b;
 		oldcombo = initial.oldcombo;
 		oldb2b = initial.oldb2b;
-		zzGravityMs = initial.gravity;
+		setGravityMs(initial.gravity);
 		gravityBase = initial.gravity;
 		garbageQueue.fromSnapshot(initial.garbage);
 		if (root.ZZStats) {
@@ -349,14 +360,14 @@
 		input.value = String(Math.round(gravityBase));
 		slider.addEventListener('input', () => {
 			const multiplier = Number(slider.value) || 1;
-			zzGravityMs = Math.max(0, gravityBase / multiplier);
+			setGravityMs(Math.max(0, gravityBase / multiplier));
 			input.value = String(Math.round(zzGravityMs));
 			label.textContent = `${multiplier}×`;
 		});
 		input.addEventListener('change', () => {
 			const value = Number(input.value);
 			if (!Number.isFinite(value)) return;
-			zzGravityMs = Math.max(0, value);
+			setGravityMs(Math.max(0, value));
 			gravityBase = zzGravityMs;
 			slider.value = '1';
 			label.textContent = '1×';
