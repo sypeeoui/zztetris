@@ -420,6 +420,38 @@
 						danger, …). TETR.IO PLUS "replace multiple by filename" packs
 						work.
 					</p>
+					<div class="sound-pack-actions">
+						<button type="button" class="button" id="soundPackTetrioBtn">
+							Import TETR.IO pack…
+						</button>
+						<a
+							class="button"
+							href="https://tetr.io/sfx/tetrio.opus.rsd"
+							target="_blank"
+							rel="noopener"
+						>
+							Get the official pack
+						</a>
+						<button
+							type="button"
+							class="button"
+							id="soundPackTetrioClearBtn"
+						>
+							Clear TETR.IO pack
+						</button>
+						<input
+							id="soundPackTetrioFile"
+							type="file"
+							accept=".rsd,application/rsd+xml"
+							hidden
+						/>
+					</div>
+					<p class="sound-pack-status" id="soundPackTetrioStatus"></p>
+					<p class="stats-hint">
+						The TETR.IO pack is not bundled. Download the official
+						<code>tetrio.opus.rsd</code> once, then import it here. It is
+						stored only in this browser and is never uploaded.
+					</p>
 				</section>
 
 				<section class="settings-card settings-card--wide">
@@ -488,7 +520,7 @@
 		<script src="practice-settings.js?v=117fe58a"></script>
 		<script src="stats-config.js?v=77512383"></script>
 		<script src="settings-backup.js?v=6697cef7"></script>
-		<script src="sound-pack.js?v=2d5fce9a"></script>
+		<script src="sound-pack.js?v=301d613c"></script>
 		<script>
 			const print = console.log;
 			const LS = localStorage;
@@ -782,6 +814,16 @@
 			const soundPackClearBtn = document.getElementById('soundPackClearBtn');
 			const soundPackFiles = document.getElementById('soundPackFiles');
 			const soundPackStatus = document.getElementById('soundPackStatus');
+			const soundPackTetrioBtn = document.getElementById('soundPackTetrioBtn');
+			const soundPackTetrioClearBtn = document.getElementById(
+				'soundPackTetrioClearBtn'
+			);
+			const soundPackTetrioFile = document.getElementById(
+				'soundPackTetrioFile'
+			);
+			const soundPackTetrioStatus = document.getElementById(
+				'soundPackTetrioStatus'
+			);
 
 			function refreshSoundPacks() {
 				const pack = window.ZZSoundPack;
@@ -806,6 +848,15 @@
 					? `${status.count} custom sounds loaded.`
 					: 'No custom pack loaded.';
 				soundPackClearBtn.disabled = status.count === 0;
+				const tetrio = pack.getTetrioStatus();
+				soundPackTetrioStatus.textContent = tetrio.loaded
+					? `TETR.IO pack loaded (${tetrio.cues} cues, ${(
+							tetrio.bytes /
+							1024 /
+							1024
+					  ).toFixed(1)} MB).`
+					: 'No TETR.IO pack loaded.';
+				soundPackTetrioClearBtn.disabled = !tetrio.loaded;
 			}
 
 			soundPackSelect.addEventListener('change', () => {
@@ -831,6 +882,26 @@
 			});
 			soundPackClearBtn.addEventListener('click', async () => {
 				await window.ZZSoundPack?.clearCustom();
+				refreshSoundPacks();
+			});
+			soundPackTetrioBtn.addEventListener('click', () => {
+				soundPackTetrioFile.click();
+			});
+			soundPackTetrioFile.addEventListener('change', async () => {
+				const file = soundPackTetrioFile.files?.[0];
+				if (!file) return;
+				soundPackTetrioStatus.textContent = 'Importing…';
+				try {
+					const result = await window.ZZSoundPack.importRsd(file);
+					soundPackTetrioStatus.textContent = `Loaded ${result.cues} cues.`;
+				} catch (error) {
+					soundPackTetrioStatus.textContent = error.message;
+				}
+				soundPackTetrioFile.value = '';
+				refreshSoundPacks();
+			});
+			soundPackTetrioClearBtn.addEventListener('click', async () => {
+				await window.ZZSoundPack?.clearTetrio();
 				refreshSoundPacks();
 			});
 			window.ZZSoundPack?.onChange(refreshSoundPacks);

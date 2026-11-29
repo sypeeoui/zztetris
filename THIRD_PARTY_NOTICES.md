@@ -1,15 +1,16 @@
 # Third-party notices
 
-## TETR.IO sound effects
+## TETR.IO sound pack (not bundled)
 
 - Source: TETR.IO official sound pack, `https://tetr.io/sfx/tetrio.opus.rsd`
-- Files: `assets/sfx/tetrio/*.mp3`
 - Copyright: © osk / TETR.IO
-- Used by: the optional `TETR.IO (official)` sound pack in `sound-pack.js`.
 
-These sound effects are the property of TETR.IO and its licensors. They are
-included as an optional sound pack and are not covered by this project's
-license. TETR.IO is a trademark of osk.
+This project does not include or redistribute TETR.IO sound effects. The
+optional `TETR.IO (imported)` pack in `sound-pack.js` reads a user-supplied
+`tetrio.opus.rsd` file in the browser, stores it in IndexedDB, and decodes the
+cues on demand. Nothing is uploaded. TETR.IO is a trademark of osk. Users are
+responsible for complying with TETR.IO's terms when obtaining and using the
+pack.
 
 ## Tetra Stats / Minomuncher stat formulas
 

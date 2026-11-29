@@ -27,7 +27,7 @@
 	// Also put the SW cache version in the registration URL. The CDN caches
 	// sw.js by full URL for hours, so the pair must never be reused with new
 	// content. Keep this in sync with CACHE_VERSION in sw.js.
-	const SW_CACHE_VERSION = 'zztetris-mobile-b14c6c05';
+	const SW_CACHE_VERSION = 'zztetris-mobile-86d93208';
 
 	const ACTIONS = [
 		{ value: '', label: 'None' },
@@ -1406,6 +1406,11 @@
 			'<input id="zzSoundPackFiles" type="file" accept="audio/*" multiple webkitdirectory hidden>' +
 			'<button class="zzSheetBtn zzSheetBtn--danger" id="zzSoundPackClear">Clear custom pack</button>' +
 			'<p class="zzHint" id="zzSoundPackStatus"></p>' +
+			'<button class="zzSheetBtn" id="zzSoundPackTetrio">Import TETR.IO pack…</button>' +
+			'<input id="zzSoundPackTetrioFile" type="file" accept=".rsd,application/rsd+xml" hidden>' +
+			'<a class="zzSheetBtn" href="https://tetr.io/sfx/tetrio.opus.rsd" target="_blank" rel="noopener">Get the official pack</a>' +
+			'<button class="zzSheetBtn zzSheetBtn--danger" id="zzSoundPackTetrioClear">Clear TETR.IO pack</button>' +
+			'<p class="zzHint" id="zzSoundPackTetrioStatus"></p>' +
 			'</div>' +
 			'<div class="zzTabPanel" data-panel="app">' +
 			'<button class="zzSheetBtn" id="zzInstallBtn" hidden>Install app</button>' +
@@ -1547,6 +1552,10 @@
 		const filesInput = $('zzSoundPackFiles');
 		const clearBtn = $('zzSoundPackClear');
 		const status = $('zzSoundPackStatus');
+		const tetrioBtn = $('zzSoundPackTetrio');
+		const tetrioFile = $('zzSoundPackTetrioFile');
+		const tetrioClear = $('zzSoundPackTetrioClear');
+		const tetrioStatus = $('zzSoundPackTetrioStatus');
 		if (!packSelect || !level || !levelNum) return;
 
 		function currentLevel() {
@@ -1603,6 +1612,17 @@
 					: 'No custom pack loaded.';
 			}
 			if (clearBtn) clearBtn.disabled = custom.count === 0;
+			const tetrio = pack.getTetrioStatus();
+			if (tetrioStatus) {
+				tetrioStatus.textContent = tetrio.loaded
+					? `TETR.IO pack loaded (${tetrio.cues} cues, ${(
+							tetrio.bytes /
+							1024 /
+							1024
+					  ).toFixed(1)} MB).`
+					: 'No TETR.IO pack loaded.';
+			}
+			if (tetrioClear) tetrioClear.disabled = !tetrio.loaded;
 		}
 
 		const initial = currentLevel();
@@ -1638,6 +1658,30 @@
 		if (clearBtn) {
 			clearBtn.addEventListener('click', async () => {
 				await window.ZZSoundPack?.clearCustom();
+				refreshPacks();
+			});
+		}
+		if (tetrioBtn && tetrioFile) {
+			tetrioBtn.addEventListener('click', () => tetrioFile.click());
+			tetrioFile.addEventListener('change', async () => {
+				const file = tetrioFile.files?.[0];
+				if (!file) return;
+				if (tetrioStatus) tetrioStatus.textContent = 'Importing…';
+				try {
+					const result = await window.ZZSoundPack.importRsd(file);
+					if (tetrioStatus) {
+						tetrioStatus.textContent = `Loaded ${result.cues} cues.`;
+					}
+				} catch (error) {
+					if (tetrioStatus) tetrioStatus.textContent = error.message;
+				}
+				tetrioFile.value = '';
+				refreshPacks();
+			});
+		}
+		if (tetrioClear) {
+			tetrioClear.addEventListener('click', async () => {
+				await window.ZZSoundPack?.clearTetrio();
 				refreshPacks();
 			});
 		}

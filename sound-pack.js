@@ -1,138 +1,140 @@
 // Shared sound-pack engine for the game and the replay viewer.
 //
-// The default pack uses the TETR.IO sound effects in assets/sfx/tetrio/.
-// The practice pack keeps the original Tetroblox WAVs and borrows the TETR.IO
-// combo/B2B/surge/danger cues. The classic pack is the original WAVs only.
-// Custom packs are folders of WAV/OGG/MP3 files named after the sound effect;
-// they are stored in IndexedDB and fall back to the TETR.IO pack when a file
-// is missing.
+// No TETR.IO audio is bundled. The default pack is the original Tetroblox
+// WAVs; the classic pack is the original WAVs only. Custom packs are folders
+// of WAV/OGG/MP3 files named after the sound effect. The optional TETR.IO
+// pack is imported from a user-supplied tetrio.opus.rsd file: the source is
+// stored in IndexedDB and cues are decoded on demand, so nothing is uploaded
+// or redistributed.
 (function (root) {
 	'use strict';
 
 	const STORAGE_KEY = 'zztetris_sound_pack';
 	const DB_NAME = 'zztetris_sound_packs';
-	const DB_VERSION = 1;
+	const DB_VERSION = 2;
 	const STORE = 'files';
+	const TETRIO_STORE = 'tetrio';
 	const MAX_CUSTOM_BYTES = 20 * 1024 * 1024;
-	const DEFAULT_PACK = 'tetrio';
+	const MAX_TETRIO_BYTES = 32 * 1024 * 1024;
+	const DEFAULT_PACK = 'practice';
 
-	const TETRIO_FILES = {
-		Move: 'assets/sfx/tetrio/move.mp3?v=ff8fad9e',
-		Rotate: 'assets/sfx/tetrio/rotate.mp3?v=7adb458d',
-		Hold: 'assets/sfx/tetrio/hold.mp3?v=af73861e',
-		HardDrop: 'assets/sfx/tetrio/harddrop.mp3?v=b9250e6a',
-		SoftDrop: 'assets/sfx/tetrio/softdrop.mp3?v=7c0bf0cc',
-		LockDelay: 'assets/sfx/tetrio/floor.mp3?v=c10964fc',
-		ClearLine: 'assets/sfx/tetrio/clearline.mp3?v=6793f12c',
-		ClearQuad: 'assets/sfx/tetrio/clearquad.mp3?v=4f4ededd',
-		ClearSpin: 'assets/sfx/tetrio/clearspin.mp3?v=d5c70c1f',
-		ClearB2B: 'assets/sfx/tetrio/clearbtb.mp3?v=93512e78',
-		PerfectClear: 'assets/sfx/tetrio/allclear.mp3?v=4b9fed1f',
-		Combo1: 'assets/sfx/tetrio/combo_1.mp3?v=393e0248',
-		Combo2: 'assets/sfx/tetrio/combo_2.mp3?v=94723731',
-		Combo3: 'assets/sfx/tetrio/combo_3.mp3?v=84cfb376',
-		Combo4: 'assets/sfx/tetrio/combo_4.mp3?v=4d1964b2',
-		Combo5: 'assets/sfx/tetrio/combo_5.mp3?v=f193f621',
-		Combo6: 'assets/sfx/tetrio/combo_6.mp3?v=f8ca0576',
-		Combo7: 'assets/sfx/tetrio/combo_7.mp3?v=45e2818e',
-		Combo8: 'assets/sfx/tetrio/combo_8.mp3?v=2914251e',
-		Combo9: 'assets/sfx/tetrio/combo_9.mp3?v=31df1808',
-		Combo10: 'assets/sfx/tetrio/combo_10.mp3?v=f0930c71',
-		Combo11: 'assets/sfx/tetrio/combo_11.mp3?v=f697b4fc',
-		Combo12: 'assets/sfx/tetrio/combo_12.mp3?v=baa6b16a',
-		Combo13: 'assets/sfx/tetrio/combo_13.mp3?v=5daebd6d',
-		Combo14: 'assets/sfx/tetrio/combo_14.mp3?v=a402bafe',
-		Combo15: 'assets/sfx/tetrio/combo_15.mp3?v=37502dd9',
-		Combo16: 'assets/sfx/tetrio/combo_16.mp3?v=0be906ff',
-		B2B1: 'assets/sfx/tetrio/btb_1.mp3?v=f5e696e2',
-		B2B2: 'assets/sfx/tetrio/btb_2.mp3?v=cc1f6c19',
-		B2B3: 'assets/sfx/tetrio/btb_3.mp3?v=403ab8ef',
-		B2BBreak: 'assets/sfx/tetrio/btb_break.mp3?v=e1d850cd',
-		GarbageLight: 'assets/sfx/tetrio/damage_small.mp3?v=eab17ad5',
-		GarbageMed: 'assets/sfx/tetrio/damage_medium.mp3?v=eb64afad',
-		GarbageLarge: 'assets/sfx/tetrio/damage_large.mp3?v=ad499f81',
-		IncomingLight: 'assets/sfx/tetrio/damage_alert.mp3?v=09eef0a5',
-		IncomingMed: 'assets/sfx/tetrio/damage_alert.mp3?v=09eef0a5',
-		IncomingLarge: 'assets/sfx/tetrio/damage_alert.mp3?v=09eef0a5',
-		Danger: 'assets/sfx/tetrio/warning.mp3?v=613bb538',
-		HyperDanger: 'assets/sfx/tetrio/hyperalert.mp3?v=64289af1',
-		FinesseFault: 'assets/sfx/tetrio/finessefault.mp3?v=d578a061',
-		SlowDown: 'assets/sfx/tetrio/warning.mp3?v=613bb538',
-		TSpin1: 'assets/sfx/tetrio/clearspin.mp3?v=d5c70c1f',
-		TopOut: 'assets/sfx/tetrio/topout.mp3?v=00675c33',
-		Finish: 'assets/sfx/tetrio/finish.mp3?v=11a99a18',
-		GameOver: 'assets/sfx/tetrio/gameover.mp3?v=a2633036',
-		ComboBreak: 'assets/sfx/tetrio/combobreak.mp3?v=e40a77eb',
-		Hit: 'assets/sfx/tetrio/hit.mp3?v=f04cdcb0',
-		Undo: 'assets/sfx/tetrio/undo.mp3?v=bb3a6442',
-		Redo: 'assets/sfx/tetrio/redo.mp3?v=8aa002a1',
-		Spin: 'assets/sfx/tetrio/spin.mp3?v=ecf529e1',
-		SpinEnd: 'assets/sfx/tetrio/spinend.mp3?v=9072cca3',
-		B2BChargeStart: 'assets/sfx/tetrio/b2bcharge_start.mp3?v=a33a0f32',
-		B2BCharge1: 'assets/sfx/tetrio/b2bcharge_1.mp3?v=b72aa295',
-		B2BCharge2: 'assets/sfx/tetrio/b2bcharge_2.mp3?v=0a176289',
-		B2BCharge3: 'assets/sfx/tetrio/b2bcharge_3.mp3?v=7cc90c59',
-		B2BCharge4: 'assets/sfx/tetrio/b2bcharge_4.mp3?v=71cec0ec',
-		B2BChargeDistance1: 'assets/sfx/tetrio/b2bcharge_distance_1.mp3?v=5408e746',
-		B2BChargeDistance2: 'assets/sfx/tetrio/b2bcharge_distance_2.mp3?v=88f1dfe8',
-		B2BChargeDistance3: 'assets/sfx/tetrio/b2bcharge_distance_3.mp3?v=ee4a2f1e',
-		B2BChargeBlast1: 'assets/sfx/tetrio/b2bcharge_blast_1.mp3?v=ac2083dd',
-		B2BChargeBlast2: 'assets/sfx/tetrio/b2bcharge_blast_2.mp3?v=e6b53f2a',
-		B2BChargeBlast3: 'assets/sfx/tetrio/b2bcharge_blast_3.mp3?v=a6f46418',
-		B2BChargeBlast4: 'assets/sfx/tetrio/b2bcharge_blast_4.mp3?v=28ad7755',
-		B2BChargeDanger: 'assets/sfx/tetrio/b2bcharge_danger.mp3?v=5b4b310a',
-		GarbageOutLight: 'assets/sfx/tetrio/garbage_out_small.mp3?v=eb69ea05',
-		GarbageOutMed: 'assets/sfx/tetrio/garbage_out_medium.mp3?v=5dd6c1a2',
-		GarbageOutLarge: 'assets/sfx/tetrio/garbage_out_large.mp3?v=383e69fd',
-		GarbageInLight: 'assets/sfx/tetrio/garbage_in_small.mp3?v=c59bb7c0',
-		GarbageInMed: 'assets/sfx/tetrio/garbage_in_medium.mp3?v=00251c8d',
-		GarbageInLarge: 'assets/sfx/tetrio/garbage_in_large.mp3?v=e044c69e',
-		GarbageWindup1: 'assets/sfx/tetrio/garbagewindup_1.mp3?v=51daa93b',
-		GarbageWindup2: 'assets/sfx/tetrio/garbagewindup_2.mp3?v=ab1ed989',
-		GarbageWindup3: 'assets/sfx/tetrio/garbagewindup_3.mp3?v=02a4394c',
-		GarbageWindup4: 'assets/sfx/tetrio/garbagewindup_4.mp3?v=095cfd64',
-		GarbageRise: 'assets/sfx/tetrio/garbagerise.mp3?v=3d0a38b7',
-		GarbageSmash: 'assets/sfx/tetrio/garbagesmash.mp3?v=9d4c59e3',
-		Counter: 'assets/sfx/tetrio/counter.mp3?v=ffb3aabe',
-		Impact: 'assets/sfx/tetrio/impact.mp3?v=8b1aaf2e',
-		Exchange: 'assets/sfx/tetrio/exchange.mp3?v=51775a3c',
-		Offset: 'assets/sfx/tetrio/offset.mp3?v=4de2a465',
-		ProtectedSmall: 'assets/sfx/tetrio/protected_small.mp3?v=00c744e9',
-		ProtectedMedium: 'assets/sfx/tetrio/protected_medium.mp3?v=394d5331',
-		ProtectedLarge: 'assets/sfx/tetrio/protected_large.mp3?v=67ca8a06',
-		Death: 'assets/sfx/tetrio/death.mp3?v=daedb593',
-		Victory: 'assets/sfx/tetrio/victory.mp3?v=551b9ef4',
-		LoseStock: 'assets/sfx/tetrio/losestock.mp3?v=b28ece6e',
-		LevelUp: 'assets/sfx/tetrio/levelup.mp3?v=2e2a5209',
-		Level10: 'assets/sfx/tetrio/level10.mp3?v=2786499f',
-		Level100: 'assets/sfx/tetrio/level100.mp3?v=d69c5e4e',
-		Level500: 'assets/sfx/tetrio/level500.mp3?v=d337e598',
-		RatingRaise: 'assets/sfx/tetrio/ratingraise.mp3?v=d3b6ee73',
-		RatingLower: 'assets/sfx/tetrio/ratinglower.mp3?v=aec99e0c',
-		RankRaise: 'assets/sfx/tetrio/rankraise.mp3?v=76275f8c',
-		RankLower: 'assets/sfx/tetrio/ranklower.mp3?v=5c67d844',
-		PersonalBest: 'assets/sfx/tetrio/personalbest.mp3?v=29341a8f',
-		WorldRecord: 'assets/sfx/tetrio/worldrecord.mp3?v=8888be08',
-		Achievement1: 'assets/sfx/tetrio/achievement_1.mp3?v=3165108e',
-		Achievement2: 'assets/sfx/tetrio/achievement_2.mp3?v=e8d1853b',
-		Achievement3: 'assets/sfx/tetrio/achievement_3.mp3?v=6c62ca62',
-		Supporter: 'assets/sfx/tetrio/supporter.mp3?v=0c2c1d76',
-		PurchaseStart: 'assets/sfx/tetrio/purchase_start.mp3?v=145ba9e6',
-		ShowScore: 'assets/sfx/tetrio/showscore.mp3?v=e57388e2',
-		ScoreSlideIn: 'assets/sfx/tetrio/scoreslide_in.mp3?v=a2113a25',
-		ScoreSlideOut: 'assets/sfx/tetrio/scoreslide_out.mp3?v=1a6e0d7d',
-		MatchIntro: 'assets/sfx/tetrio/matchintro.mp3?v=40765fe6',
-		Countdown1: 'assets/sfx/tetrio/countdown1.mp3?v=fbb15daa',
-		Countdown2: 'assets/sfx/tetrio/countdown2.mp3?v=c05b86c6',
-		Countdown3: 'assets/sfx/tetrio/countdown3.mp3?v=d01b1a32',
-		Countdown4: 'assets/sfx/tetrio/countdown4.mp3?v=56ee57ff',
-		Countdown5: 'assets/sfx/tetrio/countdown5.mp3?v=9702d691',
-		Go: 'assets/sfx/tetrio/go.mp3?v=ac36e8ba',
-		Elim: 'assets/sfx/tetrio/elim.mp3?v=e593f043',
-		Applause: 'assets/sfx/tetrio/applause.mp3?v=ce060e04',
-		PartyReady: 'assets/sfx/tetrio/party_ready.mp3?v=2170405f',
-		UserJoin: 'assets/sfx/tetrio/userjoin.mp3?v=a256cf0a',
-		UserLeave: 'assets/sfx/tetrio/userleave.mp3?v=74ae4775',
+	const TETRIO_CUES = {
+		Move: 'move',
+		Rotate: 'rotate',
+		Hold: 'hold',
+		HardDrop: 'harddrop',
+		SoftDrop: 'softdrop',
+		LockDelay: 'floor',
+		ClearLine: 'clearline',
+		ClearQuad: 'clearquad',
+		ClearSpin: 'clearspin',
+		ClearB2B: 'clearbtb',
+		PerfectClear: 'allclear',
+		Combo1: 'combo_1',
+		Combo2: 'combo_2',
+		Combo3: 'combo_3',
+		Combo4: 'combo_4',
+		Combo5: 'combo_5',
+		Combo6: 'combo_6',
+		Combo7: 'combo_7',
+		Combo8: 'combo_8',
+		Combo9: 'combo_9',
+		Combo10: 'combo_10',
+		Combo11: 'combo_11',
+		Combo12: 'combo_12',
+		Combo13: 'combo_13',
+		Combo14: 'combo_14',
+		Combo15: 'combo_15',
+		Combo16: 'combo_16',
+		B2B1: 'btb_1',
+		B2B2: 'btb_2',
+		B2B3: 'btb_3',
+		B2BBreak: 'btb_break',
+		GarbageLight: 'damage_small',
+		GarbageMed: 'damage_medium',
+		GarbageLarge: 'damage_large',
+		IncomingLight: 'damage_alert',
+		IncomingMed: 'damage_alert',
+		IncomingLarge: 'damage_alert',
+		Danger: 'warning',
+		HyperDanger: 'hyperalert',
+		FinesseFault: 'finessefault',
+		SlowDown: 'warning',
+		TSpin1: 'clearspin',
+		TopOut: 'topout',
+		Finish: 'finish',
+		GameOver: 'gameover',
+		ComboBreak: 'combobreak',
+		Hit: 'hit',
+		Undo: 'undo',
+		Redo: 'redo',
+		Spin: 'spin',
+		SpinEnd: 'spinend',
+		B2BChargeStart: 'b2bcharge_start',
+		B2BCharge1: 'b2bcharge_1',
+		B2BCharge2: 'b2bcharge_2',
+		B2BCharge3: 'b2bcharge_3',
+		B2BCharge4: 'b2bcharge_4',
+		B2BChargeDistance1: 'b2bcharge_distance_1',
+		B2BChargeDistance2: 'b2bcharge_distance_2',
+		B2BChargeDistance3: 'b2bcharge_distance_3',
+		B2BChargeBlast1: 'b2bcharge_blast_1',
+		B2BChargeBlast2: 'b2bcharge_blast_2',
+		B2BChargeBlast3: 'b2bcharge_blast_3',
+		B2BChargeBlast4: 'b2bcharge_blast_4',
+		B2BChargeDanger: 'b2bcharge_danger',
+		GarbageOutLight: 'garbage_out_small',
+		GarbageOutMed: 'garbage_out_medium',
+		GarbageOutLarge: 'garbage_out_large',
+		GarbageInLight: 'garbage_in_small',
+		GarbageInMed: 'garbage_in_medium',
+		GarbageInLarge: 'garbage_in_large',
+		GarbageWindup1: 'garbagewindup_1',
+		GarbageWindup2: 'garbagewindup_2',
+		GarbageWindup3: 'garbagewindup_3',
+		GarbageWindup4: 'garbagewindup_4',
+		GarbageRise: 'garbagerise',
+		GarbageSmash: 'garbagesmash',
+		Counter: 'counter',
+		Impact: 'impact',
+		Exchange: 'exchange',
+		Offset: 'offset',
+		ProtectedSmall: 'protected_small',
+		ProtectedMedium: 'protected_medium',
+		ProtectedLarge: 'protected_large',
+		Death: 'death',
+		Victory: 'victory',
+		LoseStock: 'losestock',
+		LevelUp: 'levelup',
+		Level10: 'level10',
+		Level100: 'level100',
+		Level500: 'level500',
+		RatingRaise: 'ratingraise',
+		RatingLower: 'ratinglower',
+		RankRaise: 'rankraise',
+		RankLower: 'ranklower',
+		PersonalBest: 'personalbest',
+		WorldRecord: 'worldrecord',
+		Achievement1: 'achievement_1',
+		Achievement2: 'achievement_2',
+		Achievement3: 'achievement_3',
+		Supporter: 'supporter',
+		PurchaseStart: 'purchase_start',
+		ShowScore: 'showscore',
+		ScoreSlideIn: 'scoreslide_in',
+		ScoreSlideOut: 'scoreslide_out',
+		MatchIntro: 'matchintro',
+		Countdown1: 'countdown1',
+		Countdown2: 'countdown2',
+		Countdown3: 'countdown3',
+		Countdown4: 'countdown4',
+		Countdown5: 'countdown5',
+		Go: 'go',
+		Elim: 'elim',
+		Applause: 'applause',
+		PartyReady: 'party_ready',
+		UserJoin: 'userjoin',
+		UserLeave: 'userleave',
 	};
 
 	const PRACTICE_FILES = {
@@ -142,6 +144,7 @@
 		HardDrop: 'assets/sfx/HardDrop.wav?v=1952b7d9',
 		SoftDrop: 'assets/sfx/SoftDrop.wav?v=d65a283f',
 		LockDelay: 'assets/sfx/LockDelay.wav?v=361b2858',
+		ClearLine: 'assets/sfx/ClearTetra.wav?v=f48380fa',
 		ClearQuad: 'assets/sfx/ClearTetra.wav?v=f48380fa',
 		ClearSpin: 'assets/sfx/ClearTetra.wav?v=f48380fa',
 		ClearB2B: 'assets/sfx/ClearTetra.wav?v=f48380fa',
@@ -157,100 +160,6 @@
 		TSpin1: 'assets/sfx/TSpin1.wav?v=0173cf5f',
 		TopOut: 'assets/sfx/TopOut.wav?v=b82c31c6',
 		Finish: 'assets/sfx/Finish.wav?v=1b4aa530',
-		// The original pack has no combo/B2B/danger sounds; borrow the
-		// TETR.IO cues so the extra cues still work.
-		Combo1: 'assets/sfx/tetrio/combo_1.mp3?v=393e0248',
-		Combo2: 'assets/sfx/tetrio/combo_2.mp3?v=94723731',
-		Combo3: 'assets/sfx/tetrio/combo_3.mp3?v=84cfb376',
-		Combo4: 'assets/sfx/tetrio/combo_4.mp3?v=4d1964b2',
-		Combo5: 'assets/sfx/tetrio/combo_5.mp3?v=f193f621',
-		Combo6: 'assets/sfx/tetrio/combo_6.mp3?v=f8ca0576',
-		Combo7: 'assets/sfx/tetrio/combo_7.mp3?v=45e2818e',
-		Combo8: 'assets/sfx/tetrio/combo_8.mp3?v=2914251e',
-		Combo9: 'assets/sfx/tetrio/combo_9.mp3?v=31df1808',
-		Combo10: 'assets/sfx/tetrio/combo_10.mp3?v=f0930c71',
-		Combo11: 'assets/sfx/tetrio/combo_11.mp3?v=f697b4fc',
-		Combo12: 'assets/sfx/tetrio/combo_12.mp3?v=baa6b16a',
-		Combo13: 'assets/sfx/tetrio/combo_13.mp3?v=5daebd6d',
-		Combo14: 'assets/sfx/tetrio/combo_14.mp3?v=a402bafe',
-		Combo15: 'assets/sfx/tetrio/combo_15.mp3?v=37502dd9',
-		Combo16: 'assets/sfx/tetrio/combo_16.mp3?v=0be906ff',
-		B2B1: 'assets/sfx/tetrio/btb_1.mp3?v=f5e696e2',
-		B2B2: 'assets/sfx/tetrio/btb_2.mp3?v=cc1f6c19',
-		B2B3: 'assets/sfx/tetrio/btb_3.mp3?v=403ab8ef',
-		B2BBreak: 'assets/sfx/tetrio/btb_break.mp3?v=e1d850cd',
-		Danger: 'assets/sfx/tetrio/warning.mp3?v=613bb538',
-		HyperDanger: 'assets/sfx/tetrio/hyperalert.mp3?v=64289af1',
-		ComboBreak: 'assets/sfx/tetrio/combobreak.mp3?v=e40a77eb',
-		Undo: 'assets/sfx/tetrio/undo.mp3?v=bb3a6442',
-		Redo: 'assets/sfx/tetrio/redo.mp3?v=8aa002a1',
-		Spin: 'assets/sfx/tetrio/spin.mp3?v=ecf529e1',
-		SpinEnd: 'assets/sfx/tetrio/spinend.mp3?v=9072cca3',
-		B2BChargeStart: 'assets/sfx/tetrio/b2bcharge_start.mp3?v=a33a0f32',
-		B2BCharge1: 'assets/sfx/tetrio/b2bcharge_1.mp3?v=b72aa295',
-		B2BCharge2: 'assets/sfx/tetrio/b2bcharge_2.mp3?v=0a176289',
-		B2BCharge3: 'assets/sfx/tetrio/b2bcharge_3.mp3?v=7cc90c59',
-		B2BCharge4: 'assets/sfx/tetrio/b2bcharge_4.mp3?v=71cec0ec',
-		B2BChargeDistance1: 'assets/sfx/tetrio/b2bcharge_distance_1.mp3?v=5408e746',
-		B2BChargeDistance2: 'assets/sfx/tetrio/b2bcharge_distance_2.mp3?v=88f1dfe8',
-		B2BChargeDistance3: 'assets/sfx/tetrio/b2bcharge_distance_3.mp3?v=ee4a2f1e',
-		B2BChargeBlast1: 'assets/sfx/tetrio/b2bcharge_blast_1.mp3?v=ac2083dd',
-		B2BChargeBlast2: 'assets/sfx/tetrio/b2bcharge_blast_2.mp3?v=e6b53f2a',
-		B2BChargeBlast3: 'assets/sfx/tetrio/b2bcharge_blast_3.mp3?v=a6f46418',
-		B2BChargeBlast4: 'assets/sfx/tetrio/b2bcharge_blast_4.mp3?v=28ad7755',
-		B2BChargeDanger: 'assets/sfx/tetrio/b2bcharge_danger.mp3?v=5b4b310a',
-		GarbageOutLight: 'assets/sfx/tetrio/garbage_out_small.mp3?v=eb69ea05',
-		GarbageOutMed: 'assets/sfx/tetrio/garbage_out_medium.mp3?v=5dd6c1a2',
-		GarbageOutLarge: 'assets/sfx/tetrio/garbage_out_large.mp3?v=383e69fd',
-		GarbageInLight: 'assets/sfx/tetrio/garbage_in_small.mp3?v=c59bb7c0',
-		GarbageInMed: 'assets/sfx/tetrio/garbage_in_medium.mp3?v=00251c8d',
-		GarbageInLarge: 'assets/sfx/tetrio/garbage_in_large.mp3?v=e044c69e',
-		GarbageWindup1: 'assets/sfx/tetrio/garbagewindup_1.mp3?v=51daa93b',
-		GarbageWindup2: 'assets/sfx/tetrio/garbagewindup_2.mp3?v=ab1ed989',
-		GarbageWindup3: 'assets/sfx/tetrio/garbagewindup_3.mp3?v=02a4394c',
-		GarbageWindup4: 'assets/sfx/tetrio/garbagewindup_4.mp3?v=095cfd64',
-		GarbageRise: 'assets/sfx/tetrio/garbagerise.mp3?v=3d0a38b7',
-		GarbageSmash: 'assets/sfx/tetrio/garbagesmash.mp3?v=9d4c59e3',
-		Counter: 'assets/sfx/tetrio/counter.mp3?v=ffb3aabe',
-		Impact: 'assets/sfx/tetrio/impact.mp3?v=8b1aaf2e',
-		Exchange: 'assets/sfx/tetrio/exchange.mp3?v=51775a3c',
-		Offset: 'assets/sfx/tetrio/offset.mp3?v=4de2a465',
-		ProtectedSmall: 'assets/sfx/tetrio/protected_small.mp3?v=00c744e9',
-		ProtectedMedium: 'assets/sfx/tetrio/protected_medium.mp3?v=394d5331',
-		ProtectedLarge: 'assets/sfx/tetrio/protected_large.mp3?v=67ca8a06',
-		Death: 'assets/sfx/tetrio/death.mp3?v=daedb593',
-		Victory: 'assets/sfx/tetrio/victory.mp3?v=551b9ef4',
-		LoseStock: 'assets/sfx/tetrio/losestock.mp3?v=b28ece6e',
-		LevelUp: 'assets/sfx/tetrio/levelup.mp3?v=2e2a5209',
-		Level10: 'assets/sfx/tetrio/level10.mp3?v=2786499f',
-		Level100: 'assets/sfx/tetrio/level100.mp3?v=d69c5e4e',
-		Level500: 'assets/sfx/tetrio/level500.mp3?v=d337e598',
-		RatingRaise: 'assets/sfx/tetrio/ratingraise.mp3?v=d3b6ee73',
-		RatingLower: 'assets/sfx/tetrio/ratinglower.mp3?v=aec99e0c',
-		RankRaise: 'assets/sfx/tetrio/rankraise.mp3?v=76275f8c',
-		RankLower: 'assets/sfx/tetrio/ranklower.mp3?v=5c67d844',
-		PersonalBest: 'assets/sfx/tetrio/personalbest.mp3?v=29341a8f',
-		WorldRecord: 'assets/sfx/tetrio/worldrecord.mp3?v=8888be08',
-		Achievement1: 'assets/sfx/tetrio/achievement_1.mp3?v=3165108e',
-		Achievement2: 'assets/sfx/tetrio/achievement_2.mp3?v=e8d1853b',
-		Achievement3: 'assets/sfx/tetrio/achievement_3.mp3?v=6c62ca62',
-		Supporter: 'assets/sfx/tetrio/supporter.mp3?v=0c2c1d76',
-		PurchaseStart: 'assets/sfx/tetrio/purchase_start.mp3?v=145ba9e6',
-		ShowScore: 'assets/sfx/tetrio/showscore.mp3?v=e57388e2',
-		ScoreSlideIn: 'assets/sfx/tetrio/scoreslide_in.mp3?v=a2113a25',
-		ScoreSlideOut: 'assets/sfx/tetrio/scoreslide_out.mp3?v=1a6e0d7d',
-		MatchIntro: 'assets/sfx/tetrio/matchintro.mp3?v=40765fe6',
-		Countdown1: 'assets/sfx/tetrio/countdown1.mp3?v=fbb15daa',
-		Countdown2: 'assets/sfx/tetrio/countdown2.mp3?v=c05b86c6',
-		Countdown3: 'assets/sfx/tetrio/countdown3.mp3?v=d01b1a32',
-		Countdown4: 'assets/sfx/tetrio/countdown4.mp3?v=56ee57ff',
-		Countdown5: 'assets/sfx/tetrio/countdown5.mp3?v=9702d691',
-		Go: 'assets/sfx/tetrio/go.mp3?v=ac36e8ba',
-		Elim: 'assets/sfx/tetrio/elim.mp3?v=e593f043',
-		Applause: 'assets/sfx/tetrio/applause.mp3?v=ce060e04',
-		PartyReady: 'assets/sfx/tetrio/party_ready.mp3?v=2170405f',
-		UserJoin: 'assets/sfx/tetrio/userjoin.mp3?v=a256cf0a',
-		UserLeave: 'assets/sfx/tetrio/userleave.mp3?v=74ae4775',
 	};
 
 	const CLASSIC_FILES = {
@@ -260,6 +169,7 @@
 		HardDrop: 'assets/sfx/HardDrop.wav?v=1952b7d9',
 		SoftDrop: 'assets/sfx/SoftDrop.wav?v=d65a283f',
 		LockDelay: 'assets/sfx/LockDelay.wav?v=361b2858',
+		ClearLine: 'assets/sfx/ClearTetra.wav?v=f48380fa',
 		ClearQuad: 'assets/sfx/ClearTetra.wav?v=f48380fa',
 		ClearSpin: 'assets/sfx/ClearTetra.wav?v=f48380fa',
 		ClearB2B: 'assets/sfx/ClearTetra.wav?v=f48380fa',
@@ -280,15 +190,16 @@
 	const PACKS = {
 		tetrio: {
 			id: 'tetrio',
-			label: 'TETR.IO (official)',
-			files: TETRIO_FILES,
+			label: 'TETR.IO (imported)',
+			files: {},
 			cues: true,
+			imported: true,
 		},
 		practice: {
 			id: 'practice',
 			label: 'Practice (Tetroblox)',
 			files: PRACTICE_FILES,
-			cues: true,
+			cues: false,
 		},
 		classic: {
 			id: 'classic',
@@ -299,7 +210,7 @@
 		custom: {
 			id: 'custom',
 			label: 'Custom (folder)',
-			files: TETRIO_FILES,
+			files: {},
 			cues: true,
 			custom: true,
 		},
@@ -450,9 +361,39 @@
 				if (!db.objectStoreNames.contains(STORE)) {
 					db.createObjectStore(STORE);
 				}
+				if (!db.objectStoreNames.contains(TETRIO_STORE)) {
+					db.createObjectStore(TETRIO_STORE);
+				}
 			};
 			request.onsuccess = () => resolve(request.result);
 			request.onerror = () => reject(request.error);
+		});
+	}
+
+	function readOne(db, storeName, key) {
+		return new Promise((resolve, reject) => {
+			const transaction = db.transaction(storeName, 'readonly');
+			const request = transaction.objectStore(storeName).get(key);
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+	}
+
+	function writeOne(db, storeName, key, value) {
+		return new Promise((resolve, reject) => {
+			const transaction = db.transaction(storeName, 'readwrite');
+			transaction.objectStore(storeName).put(value, key);
+			transaction.oncomplete = () => resolve();
+			transaction.onerror = () => reject(transaction.error);
+		});
+	}
+
+	function clearStore(db, storeName) {
+		return new Promise((resolve, reject) => {
+			const transaction = db.transaction(storeName, 'readwrite');
+			transaction.objectStore(storeName).clear();
+			transaction.oncomplete = () => resolve();
+			transaction.onerror = () => reject(transaction.error);
 		});
 	}
 
@@ -497,6 +438,114 @@
 		});
 	}
 
+	// Parse the official TETR.IO sound pack container. The format is a 16-byte
+	// header, an index of (name length, name, float32 end time) entries, a
+	// 4-byte audio length, then one continuous Ogg Opus stream. The index gives
+	// each cue's end time; its start is the previous cue's end.
+	function parseRsd(buffer) {
+		const bytes = new Uint8Array(buffer);
+		const view = new DataView(buffer);
+		if (
+			bytes.length < 32 ||
+			bytes[0] !== 0x74 ||
+			bytes[1] !== 0x52 ||
+			bytes[2] !== 0x53 ||
+			bytes[3] !== 0x44
+		) {
+			throw new Error('Not a TETR.IO sound pack (.rsd).');
+		}
+		const version = view.getUint32(4, true);
+		if (version !== 1) {
+			throw new Error(`Unsupported TETR.IO sound pack version ${version}.`);
+		}
+		let oggStart = -1;
+		for (let i = 16; i < bytes.length - 4; i++) {
+			if (
+				bytes[i] === 0x4f &&
+				bytes[i + 1] === 0x67 &&
+				bytes[i + 2] === 0x67 &&
+				bytes[i + 3] === 0x53
+			) {
+				oggStart = i;
+				break;
+			}
+		}
+		if (oggStart < 0) throw new Error('Sound pack has no audio stream.');
+		const indexEnd = oggStart - 4;
+		const audioLength = view.getUint32(indexEnd, true);
+		const entries = [];
+		let offset = 16;
+		while (offset + 4 <= indexEnd) {
+			const nameLength = view.getUint32(offset, true);
+			offset += 4;
+			if (
+				nameLength === 0 ||
+				nameLength > 200 ||
+				offset + nameLength + 4 > indexEnd
+			) {
+				break;
+			}
+			const name = new TextDecoder().decode(
+				bytes.subarray(offset, offset + nameLength)
+			);
+			offset += nameLength;
+			const end = view.getFloat32(offset, true);
+			offset += 4;
+			entries.push({ name, end });
+		}
+		if (!entries.length) throw new Error('Sound pack index is empty.');
+		const pages = [];
+		let pageOffset = oggStart;
+		while (pageOffset + 27 <= bytes.length) {
+			if (
+				bytes[pageOffset] !== 0x4f ||
+				bytes[pageOffset + 1] !== 0x67 ||
+				bytes[pageOffset + 2] !== 0x67 ||
+				bytes[pageOffset + 3] !== 0x53
+			) {
+				break;
+			}
+			const granule = Number(view.getBigInt64(pageOffset + 6, true));
+			const segments = bytes[pageOffset + 26];
+			let dataLength = 0;
+			for (let i = 0; i < segments; i++) {
+				dataLength += bytes[pageOffset + 27 + i];
+			}
+			const length = 27 + segments + dataLength;
+			pages.push({
+				offset: pageOffset,
+				length,
+				granule,
+				headerType: bytes[pageOffset + 5],
+			});
+			pageOffset += length;
+		}
+		if (pages.length < 3) throw new Error('Sound pack audio is incomplete.');
+		return { bytes, entries, pages, oggStart, audioLength };
+	}
+
+	function trimAudioBuffer(ctx, buffer, start, end) {
+		const sampleRate = buffer.sampleRate;
+		const startSample = Math.max(0, Math.floor(start * sampleRate));
+		const endSample = Math.min(
+			buffer.length,
+			Math.max(startSample + 1, Math.ceil(end * sampleRate))
+		);
+		const length = endSample - startSample;
+		const trimmed = ctx.createBuffer(
+			buffer.numberOfChannels,
+			length,
+			sampleRate
+		);
+		for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+			trimmed.copyToChannel(
+				buffer.getChannelData(channel).subarray(startSample, endSample),
+				channel
+			);
+		}
+		return trimmed;
+	}
+
 	class SoundPack {
 		constructor() {
 			this.ctx = null;
@@ -508,6 +557,12 @@
 			this.customBuffers = new Map();
 			this.customReady = false;
 			this.customLoading = null;
+			this.tetrioSource = null;
+			this.tetrioParsed = null;
+			this.tetrioBuffers = new Map();
+			this.tetrioLoading = new Map();
+			this.tetrioReady = false;
+			this.tetrioLoadingPromise = null;
 			this.settings = this.loadSettings();
 			this.suppressed = false;
 			this.suppressDepth = 0;
@@ -521,6 +576,7 @@
 			this.listeners = new Set();
 			this.initPromise = null;
 			this.loadCustomFiles();
+			this.loadTetrioSource();
 			if (root.addEventListener) {
 				root.addEventListener('storage', (event) => {
 					if (event.key !== STORAGE_KEY) return;
@@ -645,8 +701,6 @@
 
 		async preload() {
 			if (!this.ctx) return;
-			const pack = PACKS[this.settings.pack] || PACKS[DEFAULT_PACK];
-			const names = Object.keys(pack.files);
 			const common = [
 				'Move',
 				'Rotate',
@@ -674,6 +728,17 @@
 				'Counter',
 				'Impact',
 			];
+			const packId = this.settings.pack;
+			if (packId === 'tetrio') {
+				for (const name of common) await this.loadTetrioBuffer(name);
+				return;
+			}
+			if (packId === 'custom') {
+				await this.loadCustomBuffers();
+				return;
+			}
+			const pack = PACKS[packId] || PACKS[DEFAULT_PACK];
+			const names = Object.keys(pack.files);
 			for (const name of common) {
 				if (names.includes(name)) await this.loadAsset(name);
 			}
@@ -681,13 +746,12 @@
 
 		assetPath(name) {
 			const pack = PACKS[this.settings.pack] || PACKS[DEFAULT_PACK];
+			if (pack.imported || pack.custom) return null;
 			return pack.files[name] || null;
 		}
 
-		async loadAsset(name) {
-			if (!this.ctx) return null;
-			const path = this.assetPath(name);
-			if (!path) return null;
+		async loadPath(path) {
+			if (!this.ctx || !path) return null;
 			if (this.buffers.has(path)) return this.buffers.get(path);
 			if (this.loading.has(path)) return this.loading.get(path);
 			const promise = fetch(path)
@@ -704,6 +768,10 @@
 				.finally(() => this.loading.delete(path));
 			this.loading.set(path, promise);
 			return promise;
+		}
+
+		async loadAsset(name) {
+			return this.loadPath(this.assetPath(name));
 		}
 
 		async loadCustomFiles() {
@@ -807,6 +875,168 @@
 			};
 		}
 
+		async loadTetrioSource() {
+			if (this.tetrioLoadingPromise) return this.tetrioLoadingPromise;
+			this.tetrioLoadingPromise = (async () => {
+				try {
+					const db = await openDb();
+					const record = await readOne(db, TETRIO_STORE, 'source');
+					db.close();
+					if (record?.blob) {
+						const buffer = await record.blob.arrayBuffer();
+						this.tetrioSource = buffer;
+						this.tetrioParsed = parseRsd(buffer);
+						this.tetrioReady = true;
+					}
+				} catch (error) {
+					this.tetrioReady = false;
+				}
+				if (!this.tetrioReady && this.settings.pack === 'tetrio') {
+					this.settings.pack = DEFAULT_PACK;
+					this.saveSettings();
+				}
+				if (this.tetrioReady && this.settings.pack === 'tetrio' && this.ctx) {
+					this.preloaded = false;
+					this.preload();
+				}
+				this.emitChange();
+			})();
+			return this.tetrioLoadingPromise;
+		}
+
+		async importRsd(file) {
+			if (!file) throw new Error('Choose a TETR.IO sound pack file.');
+			if (file.size > MAX_TETRIO_BYTES) {
+				throw new Error('Sound pack is too large (max 32 MB).');
+			}
+			const buffer = await file.arrayBuffer();
+			const parsed = parseRsd(buffer);
+			const db = await openDb();
+			await writeOne(db, TETRIO_STORE, 'source', {
+				blob: new Blob([buffer], { type: 'application/rsd+xml' }),
+				name: file.name,
+				size: file.size,
+				importedAt: Date.now(),
+			});
+			db.close();
+			this.tetrioSource = buffer;
+			this.tetrioParsed = parsed;
+			this.tetrioBuffers.clear();
+			this.tetrioLoading.clear();
+			this.tetrioReady = true;
+			this.settings.pack = 'tetrio';
+			this.saveSettings();
+			this.preloaded = false;
+			this.emitChange();
+			await this.resume();
+			return { cues: parsed.entries.length, bytes: file.size };
+		}
+
+		async clearTetrio() {
+			try {
+				const db = await openDb();
+				await clearStore(db, TETRIO_STORE);
+				db.close();
+			} catch (error) {
+				// Clearing is best-effort.
+			}
+			this.tetrioSource = null;
+			this.tetrioParsed = null;
+			this.tetrioBuffers.clear();
+			this.tetrioLoading.clear();
+			this.tetrioReady = false;
+			if (this.settings.pack === 'tetrio') {
+				this.settings.pack = DEFAULT_PACK;
+				this.saveSettings();
+			}
+			this.emitChange();
+		}
+
+		getTetrioStatus() {
+			return {
+				loaded: this.tetrioReady,
+				bytes: this.tetrioSource?.byteLength || 0,
+				cues: this.tetrioParsed?.entries.length || 0,
+			};
+		}
+
+		async loadTetrioBuffer(name) {
+			if (!this.tetrioReady || !this.tetrioParsed) return null;
+			if (this.tetrioBuffers.has(name)) return this.tetrioBuffers.get(name);
+			if (this.tetrioLoading.has(name)) return this.tetrioLoading.get(name);
+			const promise = (async () => {
+				if (!this.ctx) this.init();
+				if (!this.ctx) return null;
+				const cue = TETRIO_CUES[name];
+				if (!cue) return null;
+				const parsed = this.tetrioParsed;
+				const index = parsed.entries.findIndex((entry) => entry.name === cue);
+				if (index < 0) return null;
+				const start = index === 0 ? 0 : parsed.entries[index - 1].end;
+				const end = parsed.entries[index].end;
+				const audioPages = parsed.pages.slice(2);
+				let first = audioPages.findIndex(
+					(page) => page.granule > start * 48000
+				);
+				if (first < 0) first = audioPages.length - 1;
+				first = Math.max(0, first - 1);
+				while (first > 0 && (audioPages[first].headerType & 1)) first--;
+				if (first > 0) first--;
+				let last = audioPages.findIndex(
+					(page) => page.granule >= end * 48000
+				);
+				if (last < 0) last = audioPages.length - 1;
+				const segmentStart =
+					first === 0 ? 0 : audioPages[first - 1].granule / 48000;
+				const parts = [
+					parsed.bytes.subarray(
+						parsed.pages[0].offset,
+						parsed.pages[0].offset + parsed.pages[0].length
+					),
+					parsed.bytes.subarray(
+						parsed.pages[1].offset,
+						parsed.pages[1].offset + parsed.pages[1].length
+					),
+				];
+				for (let i = first; i <= last; i++) {
+					parts.push(
+						parsed.bytes.subarray(
+							audioPages[i].offset,
+							audioPages[i].offset + audioPages[i].length
+						)
+					);
+				}
+				const blob = new Blob(parts, { type: 'audio/ogg' });
+				let decoded;
+				try {
+					decoded = await this.ctx.decodeAudioData(await blob.arrayBuffer());
+				} catch (error) {
+					// Some browsers reject a partial Ogg stream. Fall back to
+					// decoding the whole pack once and slicing the cue out.
+					const whole = new Blob(
+						[parsed.bytes.subarray(parsed.oggStart)],
+						{ type: 'audio/ogg' }
+					);
+					decoded = await this.ctx.decodeAudioData(await whole.arrayBuffer());
+					const buffer = trimAudioBuffer(this.ctx, decoded, start, end);
+					this.tetrioBuffers.set(name, buffer);
+					return buffer;
+				}
+				const buffer = trimAudioBuffer(
+					this.ctx,
+					decoded,
+					Math.max(0, start - segmentStart),
+					Math.max(0, end - segmentStart)
+				);
+				this.tetrioBuffers.set(name, buffer);
+				return buffer;
+			})()
+				.catch(() => null)
+				.finally(() => this.tetrioLoading.delete(name));
+			this.tetrioLoading.set(name, promise);
+			return promise;
+		}
+
 		canPlay() {
 			return (
 				!!this.ctx &&
@@ -896,25 +1126,49 @@
 				: 0;
 			if (category) this.categoryTokens.set(category, token);
 
-			const custom = this.customBuffers.get(name);
-			if (custom) {
-				this.playBuffer(custom, options);
+			const playLoaded = (buffer) => {
+				if (!buffer) return;
+				if (category && this.categoryTokens.get(category) !== token) {
+					return;
+				}
+				this.playBuffer(buffer, options);
+			};
+
+			const packId = this.settings.pack;
+			if (packId === 'tetrio') {
+				const buffer = this.tetrioBuffers.get(name);
+				if (buffer) {
+					playLoaded(buffer);
+					return;
+				}
+				this.loadTetrioBuffer(name).then((loaded) => {
+					if (loaded) {
+						playLoaded(loaded);
+						return;
+					}
+					const fallback = PACKS[DEFAULT_PACK].files[name];
+					if (fallback) this.loadPath(fallback).then(playLoaded);
+				});
+				return;
+			}
+			if (packId === 'custom') {
+				const buffer = this.customBuffers.get(name);
+				if (buffer) {
+					playLoaded(buffer);
+					return;
+				}
+				const fallback = PACKS[DEFAULT_PACK].files[name];
+				if (fallback) this.loadPath(fallback).then(playLoaded);
 				return;
 			}
 			const path = this.assetPath(name);
 			if (!path) return;
 			const buffer = this.buffers.get(path);
 			if (buffer) {
-				this.playBuffer(buffer, options);
+				playLoaded(buffer);
 				return;
 			}
-			this.loadAsset(name).then((loaded) => {
-				if (!loaded) return;
-				if (category && this.categoryTokens.get(category) !== token) {
-					return;
-				}
-				this.playBuffer(loaded, options);
-			});
+			this.loadPath(path).then(playLoaded);
 		}
 
 		playCue(name, options = {}) {
