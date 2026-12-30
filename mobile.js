@@ -12,9 +12,9 @@
 	const STORAGE_KEY = 'zztetris_mobile_v1';
 	const params = new URLSearchParams(location.search);
 
-	// The shell version comes from this script's own ?v= query. It doubles as
-	// the service-worker script URL so a new release is never fetched from an
-	// old CDN cache. Keep it in sync with mobile.js?v= in index.html.
+	// The shell version comes from this script's own ?v= query and is shown in
+	// Settings -> App. Keep it in sync with mobile.js?v= in index.html; the
+	// service worker is registered by pwa.js, which uses the same version.
 	const SHELL_VERSION = (() => {
 		try {
 			const src = (document.currentScript && document.currentScript.src) || '';
@@ -23,11 +23,6 @@
 			return '10';
 		}
 	})();
-
-	// Also put the SW cache version in the registration URL. The CDN caches
-	// sw.js by full URL for hours, so the pair must never be reused with new
-	// content. Keep this in sync with CACHE_VERSION in sw.js.
-	const SW_CACHE_VERSION = 'zztetris-mobile-86d93208';
 
 	const ACTIONS = [
 		{ value: '', label: 'None' },
@@ -391,40 +386,6 @@
 		const install = $('zzInstallBtn');
 		if (install) install.hidden = false;
 	});
-
-	if ('serviceWorker' in navigator) {
-		// Reload once when a newer worker takes control, so an update does not
-		// need the user to close and reopen the installed app.
-		const hadController = !!navigator.serviceWorker.controller;
-		let reloading = false;
-		navigator.serviceWorker.addEventListener('controllerchange', () => {
-			if (!hadController || reloading) return;
-			reloading = true;
-			location.reload();
-		});
-	}
-
-	if (!params.get('nosw') && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-		window.addEventListener('load', () => {
-			navigator.serviceWorker
-				.register(
-					'sw.js?v=' +
-						encodeURIComponent(SHELL_VERSION) +
-						'&c=' +
-						encodeURIComponent(SW_CACHE_VERSION),
-					{ updateViaCache: 'none' }
-				)
-				.then((registration) => {
-					const check = () => registration.update().catch(() => {});
-					document.addEventListener('visibilitychange', () => {
-						if (!document.hidden) check();
-					});
-					window.addEventListener('online', check);
-					setInterval(check, 15 * 60 * 1000);
-				})
-				.catch(() => {});
-		});
-	}
 
 	async function clearShellCacheAndReload() {
 		try {

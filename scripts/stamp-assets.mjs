@@ -23,6 +23,7 @@ const SCAN_FILES = [
 	'index.html',
 	'sw.js',
 	'mobile.js',
+	'pwa.js',
 	'base.js',
 	'base_3w.js',
 	'cancellingsickness.html',
@@ -114,7 +115,7 @@ function readAssets() {
 
 function normalizeForCacheVersion(rel, content) {
 	let out = content;
-	if (rel === 'mobile.js') {
+	if (rel === 'pwa.js') {
 		out = out.replace(
 			/const SW_CACHE_VERSION = '[^']*';/,
 			"const SW_CACHE_VERSION = '__CACHE_VERSION__';"
@@ -127,11 +128,17 @@ function normalizeForCacheVersion(rel, content) {
 		);
 		out = out.replace(/((?:\.\/)?mobile\.js\?v=)[^'"\s]+/g, '$1__MOBILE_VERSION__');
 	}
-	if (rel === 'index.html') {
-		out = out.replace(/((?:\.\/)?mobile\.js\?v=)[^'"\s]+/g, '$1__MOBILE_VERSION__');
+	// pwa.js carries the cache version, so its ?v= hash feeds back into the
+	// version. Erase that reference wherever it would make the hash recursive.
+	if (rel === 'sw.js' || rel === 'index.html' || rel === 'replay.html') {
+		out = out.replace(/((?:\.\/)?pwa\.js\?v=)[^'"\s]+/g, '$1__PWA_VERSION__');
 	}
 	return out;
 }
+
+// Files whose own content contains a version reference that must not feed
+// back into the cache version.
+const VERSION_TEMPLATE_FILES = new Set(['pwa.js', 'index.html', 'replay.html']);
 
 function computeCacheVersion() {
 	const parts = [];
@@ -144,7 +151,7 @@ function computeCacheVersion() {
 			parts.push(`${rel}:missing`);
 			continue;
 		}
-		if (rel === 'mobile.js' || rel === 'index.html') {
+		if (VERSION_TEMPLATE_FILES.has(rel)) {
 			parts.push(`${rel}:${hashText(normalizeForCacheVersion(rel, readVirtual(rel)))}`);
 		} else if (virtual.has(rel)) {
 			parts.push(`${rel}:${hashText(virtual.get(rel))}`);
@@ -166,11 +173,11 @@ function setCacheVersion(version) {
 		`const CACHE_VERSION = '${version}';`
 	);
 	writeVirtual('sw.js', sw);
-	const mobile = readVirtual('mobile.js').replace(
+	const pwa = readVirtual('pwa.js').replace(
 		/const SW_CACHE_VERSION = '[^']*';/,
 		`const SW_CACHE_VERSION = '${version}';`
 	);
-	writeVirtual('mobile.js', mobile);
+	writeVirtual('pwa.js', pwa);
 }
 
 stampReferences();

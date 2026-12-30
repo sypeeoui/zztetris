@@ -69,19 +69,19 @@ async function initEngine(engineType, baseUrl) {
         const mod = await import(baseUrl + 'wasm/fusion_engine.js');
         // Pass an explicit, versioned wasm URL so a previously cached binary
         // cannot be paired with this updated glue/worker.
-        await mod.default(baseUrl + 'wasm/fusion_engine_bg.wasm?v=4');
+        await mod.default(baseUrl + 'wasm/fusion_engine_bg.wasm?v=ca5a1172');
         mod.init();
         engines.fusion.module = mod;
         engines.fusion.ready = true;
     } else if (engineType === 'falcon') {
         const mod = await import(baseUrl + 'wasm/falcon_2.js');
-        await mod.default(baseUrl + 'wasm/falcon_2_bg.wasm?v=4');
+        await mod.default(baseUrl + 'wasm/falcon_2_bg.wasm?v=c98578a1');
         mod.init_panic_hook();
         engines.falcon.module = mod;
         engines.falcon.ready = true;
     } else if (engineType === 'coldClear') {
         const mod = await import(baseUrl + 'wasm/cold_clear_2.js');
-        await mod.default(baseUrl + 'wasm/cold_clear_2_bg.wasm?v=4');
+        await mod.default(baseUrl + 'wasm/cold_clear_2_bg.wasm?v=871c7ba8');
         mod.init_panic_hook();
         engines.coldClear.module = mod;
         engines.coldClear.ready = true;

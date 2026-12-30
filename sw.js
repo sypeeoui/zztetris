@@ -1,14 +1,19 @@
-// Service worker for the ZZTetris mobile PWA.
+// Service worker for the ZZTetris PWA.
 //
 // Bump CACHE_VERSION whenever the shell or wasm changes so installed clients
-// pick up the new files. The 23 MB legal-boards database and the research
-// pc_data.json are deliberately not precached; the mobile shell does not use
-// the analyzer.
-const CACHE_VERSION = 'zztetris-mobile-86d93208';
+// pick up the new files. Every entry point is precached, so the client is
+// installable and usable offline on desktop as well as on the mobile shell.
+// The 23 MB legal-boards database is not precached at install; it is cached on
+// first use instead, so it is already there the next time the analyzer runs
+// offline.
+const CACHE_VERSION = 'zztetris-mobile-e121ae2e';
 
 const ASSETS = [
+	'./index.html',
 	'./index.html?mobile=1',
 	'./manifest.webmanifest',
+	'./manifest-desktop.webmanifest',
+	'./pwa.js?v=526dfd12',
 	'./styles/mobile.css?v=30642f7f',
 	'./styles/zztetris.css?v=bfe3074a',
 	'./styles/replay.css?v=b7d0e65f',
@@ -24,7 +29,7 @@ const ASSETS = [
 	'./styles/paint_bucket.css',
 	'./styles/import_export.css',
 	'./styles/board_settings.css',
-	'./mobile.js?v=ae4adcd1',
+	'./mobile.js?v=e0394569',
 	'./base.js?v=ba6afed9',
 	'./zztetris.js?v=8231185f',
 	'./stats-config.js?v=77512383',
@@ -65,6 +70,10 @@ const ASSETS = [
 	'./wasm/falcon_2_bg.wasm?v=c98578a1',
 	'./wasm/cold_clear_2.js',
 	'./wasm/cold_clear_2_bg.wasm?v=871c7ba8',
+	'./pc_setups.json',
+	'./pc-solver/worker.js?v=844e1b46',
+	'./pc-solver/pkg/gomen.js',
+	'./pc-solver/pkg/gomen_bg.wasm',
 	'./assets/sfx/ClearSpin.wav?v=27fcad1f',
 	'./assets/sfx/ClearTetra.wav?v=f48380fa',
 	'./assets/sfx/CountdownFinish.wav?v=78e15176',
@@ -111,39 +120,49 @@ self.addEventListener('activate', (event) => {
 	);
 });
 
+// The shell to serve for a navigation: the replay viewer for replay.html, the
+// mobile shell for ?mobile=1, the desktop client for everything else.
+function shellFor(url) {
+	if (url.pathname.endsWith('/replay.html') || url.pathname.endsWith('replay.html')) {
+		return './replay.html';
+	}
+	if (url.searchParams.get('mobile') === '1') return './index.html?mobile=1';
+	return './index.html';
+}
+
 self.addEventListener('fetch', (event) => {
 	const request = event.request;
 	if (request.method !== 'GET') return;
 
 	const url = new URL(request.url);
 	if (url.origin !== self.location.origin) return;
-	if (url.pathname.endsWith('.leb128') || url.pathname.endsWith('pc_data.json')) return;
 	// The replay proxy has its own TTL cache; the service worker must not
 	// freeze its responses forever.
 	if (url.pathname.endsWith('tetrio-proxy.php')) return;
 
+	// Every other same-origin GET is cacheable, including the 23 MB
+	// legal-boards database: it is not precached, but caching it on first use
+	// keeps the perfect-clear analyzer working offline afterwards.
+
 	// Navigations are network-first so an online launch always sees a new
 	// index.html and its versioned assets. Cached shell is the offline fallback.
 	if (request.mode === 'navigate') {
-		const isReplay =
-			url.pathname.endsWith('/replay.html') ||
-			url.pathname.endsWith('replay.html');
-		const cacheKey = isReplay ? './replay.html' : './index.html?mobile=1';
+		const shell = shellFor(url);
 		event.respondWith(
 			fetch(request)
 				.then((response) => {
 					if (response && response.ok) {
 						const copy = response.clone();
 						caches.open(CACHE_VERSION).then((cache) => {
-							cache.put(cacheKey, copy);
+							cache.put(shell, copy);
 						});
 					}
 					return response;
 				})
 				.catch(() =>
 					caches
-						.match(request)
-						.then((cached) => cached || caches.match(cacheKey))
+						.match(shell)
+						.then((cached) => cached || caches.match('./index.html'))
 				)
 		);
 		return;

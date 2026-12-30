@@ -19,7 +19,8 @@
 	<script defer src="attack-sim.js?v=ae779f30"></script>
 	<script defer src="auto-lock.js?v=dcd657d6"></script>
 	<script defer src="replay-practice.js?v=f5bf202b"></script>
-	<script defer src="mobile.js?v=ae4adcd1"></script>
+	<script defer src="pwa.js?v=526dfd12"></script>
+	<script defer src="mobile.js?v=e0394569"></script>
 	<link rel="stylesheet" href="assets/vendor/animate.min.css" />
 	<link rel="icon" href="./assets/pieceSprite/z.png" />
 	<link rel="stylesheet" type="text/css" href="styles/zztetris.css?v=bfe3074a" />
@@ -43,14 +44,23 @@
 		<script>
 			(function () {
 				var params = new URLSearchParams(location.search);
+				// A touch device gets the mobile shell. Standalone display mode
+				// alone is not enough: the installed desktop app runs standalone
+				// too, and must keep the desktop client.
+				var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 				var mobile =
 					params.get('mobile') === '1' ||
-					(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-					/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+					/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+					(coarse && navigator.maxTouchPoints > 0);
 				if (mobile) {
 					document.documentElement.classList.add('mobile');
 					document.documentElement.dataset.mobile = '1';
+					return;
 				}
+				// The manifest link is above this script, so the desktop manifest
+				// is in place before the browser parses it for installability.
+				var manifest = document.querySelector('link[rel="manifest"]');
+				if (manifest) manifest.href = 'manifest-desktop.webmanifest';
 			})();
 		</script>
 		<meta property="og:type" content="website" />
