@@ -6,14 +6,15 @@
 // The 23 MB legal-boards database is not precached at install; it is cached on
 // first use instead, so it is already there the next time the analyzer runs
 // offline.
-const CACHE_VERSION = 'zztetris-mobile-46e3a0a5';
+const CACHE_VERSION = 'zztetris-mobile-bcb27265';
 
 const ASSETS = [
 	'./index.html',
 	'./index.html?mobile=1',
 	'./manifest.webmanifest',
 	'./manifest-desktop.webmanifest',
-	'./pwa.js?v=46379251',
+	'./engine.config.json',
+	'./pwa.js?v=68c99f29',
 	'./styles/mobile.css?v=30642f7f',
 	'./styles/zztetris.css?v=bfe3074a',
 	'./styles/replay.css?v=b7d0e65f',
