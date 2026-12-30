@@ -6,14 +6,14 @@
 // The 23 MB legal-boards database is not precached at install; it is cached on
 // first use instead, so it is already there the next time the analyzer runs
 // offline.
-const CACHE_VERSION = 'zztetris-mobile-e121ae2e';
+const CACHE_VERSION = 'zztetris-mobile-46e3a0a5';
 
 const ASSETS = [
 	'./index.html',
 	'./index.html?mobile=1',
 	'./manifest.webmanifest',
 	'./manifest-desktop.webmanifest',
-	'./pwa.js?v=526dfd12',
+	'./pwa.js?v=46379251',
 	'./styles/mobile.css?v=30642f7f',
 	'./styles/zztetris.css?v=bfe3074a',
 	'./styles/replay.css?v=b7d0e65f',
@@ -30,7 +30,7 @@ const ASSETS = [
 	'./styles/import_export.css',
 	'./styles/board_settings.css',
 	'./mobile.js?v=e0394569',
-	'./base.js?v=ba6afed9',
+	'./base.js?v=5b8c191e',
 	'./zztetris.js?v=8231185f',
 	'./stats-config.js?v=77512383',
 	'./stats-core.js?v=c13feafa',
@@ -44,7 +44,7 @@ const ASSETS = [
 	'./utils.js?v=0bc83c94',
 	'./tetris-fumen.js',
 	'./tetrio.js',
-	'./engineWorker.js?v=3df45535',
+	'./engineWorker.js?v=60aa5796',
 	'./fourwide-core.js?v=57784f1b',
 	'./fourwideWorker.js?v=d75a36be',
 	'./assets/vendor/jquery.min.js',

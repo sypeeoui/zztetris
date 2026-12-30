@@ -68,7 +68,8 @@ async function initEngine(engineType, baseUrl) {
     if (engineType === 'fusion') {
         const mod = await import(baseUrl + 'wasm/fusion_engine.js');
         // Pass an explicit, versioned wasm URL so a previously cached binary
-        // cannot be paired with this updated glue/worker.
+        // cannot be paired with this updated glue/worker. scripts/stamp-assets
+        // keeps these hashes in sync with sw.js, so do not hand-edit them.
         await mod.default(baseUrl + 'wasm/fusion_engine_bg.wasm?v=ca5a1172');
         mod.init();
         engines.fusion.module = mod;
